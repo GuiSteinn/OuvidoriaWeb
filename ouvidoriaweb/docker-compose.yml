@@ -1,0 +1,78 @@
+version: '3'
+services:
+  # PHP Service
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: ouvidoriaweb
+    container_name: ouvidoriaweb-app
+    restart: unless-stopped
+    tty: true
+    environment:
+      SERVICE_NAME: app
+      SERVICE_TAGS: dev
+    working_dir: /var/www
+    volumes:
+      - ./:/var/www
+      - ./docker/php/local.ini:/usr/local/etc/php/conf.d/local.ini
+    networks:
+      - ouvidoriaweb-network
+
+  # Nginx Service
+  webserver:
+    image: nginx:alpine
+    container_name: ouvidoriaweb-nginx
+    restart: unless-stopped
+    tty: true
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./:/var/www
+      - ./docker/nginx/conf.d/:/etc/nginx/conf.d/
+    networks:
+      - ouvidoriaweb-network
+
+  # MySQL Service
+  db:
+    image: mysql:8.0
+    container_name: ouvidoriaweb-db
+    restart: unless-stopped
+    tty: true
+    ports:
+      - "3306:3306"
+    environment:
+      MYSQL_DATABASE: ouvidoriaweb
+      MYSQL_ROOT_PASSWORD: root
+      SERVICE_TAGS: dev
+      SERVICE_NAME: mysql
+    volumes:
+      - ouvidoriaweb-data:/var/lib/mysql/
+      - ./docker/mysql/my.cnf:/etc/mysql/my.cnf
+    networks:
+      - ouvidoriaweb-network
+
+  # Node Service for frontend
+  node:
+    image: node:20-alpine
+    container_name: ouvidoriaweb-node
+    volumes:
+      - ./:/var/www
+    working_dir: /var/www
+    tty: true
+    command: sh -c "npm install && npm run dev"
+    depends_on:
+      - app
+    networks:
+      - ouvidoriaweb-network
+
+# Networks
+networks:
+  ouvidoriaweb-network:
+    driver: bridge
+
+# Volumes
+volumes:
+  ouvidoriaweb-data:
+    driver: local
